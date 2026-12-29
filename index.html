@@ -807,7 +807,12 @@ $('gate-form').addEventListener('submit', async e => {
     return;
   }
   $('gate-ok').disabled = false;
-  if (!r || !r.ok) { $('gate-err').textContent = (r && r.msg) || '선생님 코드가 맞지 않아요.'; return; }
+  if (!r || !r.ok) {
+    $('gate-err').textContent = (r && r.msg) || '선생님 코드가 맞지 않아요.';
+    $('gate-code').value = '';
+    try { $('gate-code').focus(); } catch (e) {}
+    return;
+  }
   saveSession(code);
   snap = null; loadedYm = ''; days = {};
   await enterTeacherView();
