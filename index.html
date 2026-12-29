@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://dgeciyqwnmufrsjslcjp.supabase.co wss://dgeciyqwnmufrsjslcjp.supabase.co; img-src 'self' data: blob:; base-uri 'self'; form-action 'self';">
+<title>학원 출석체크</title>
+<meta name="description" content="학원 출석체크 — 학생은 입구 태블릿에서 4자리 번호로 등원·하원을 찍고, 선생님은 오늘 출석·월별 출석부·학생과 반을 관리합니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--board:light-dark(#1d5a47,#12392d);--bg:light-dark(#fff,#0e1f19);--ink:light-dark(#14322a,#e8f2ed);--mute:light-dark(#4b6259,#a3bab0);--line:light-dark(#d3dfd9,#2b4239);--soft:light-dark(#e9f1ed,#1a3229);--red:light-dark(#d3304a,#ff6b80);--btn:light-dark(#1d5a47,#8fd3b6);--btnink:light-dark(#fff,#0e1f19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",sans-serif;overflow-x:clip;word-break:keep-all;display:flex;flex-direction:column}
+h1{font-size:32px;line-height:1.15;margin:0;font-weight:700}h2{font-size:20px;margin:0;font-weight:700}p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:44px;padding:6px 14px;font-weight:500;white-space:nowrap}
+button:disabled{opacity:.55;cursor:default}
+.go{background:var(--btn);color:var(--btnink);border-color:transparent}:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px}
+.mute{color:var(--mute);font-size:14px}.num{font-variant-numeric:tabular-nums}[hidden]{display:none!important}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 헤더 (선생님 화면) */
+header{background:var(--board);color:#fff;padding:8px max(16px,3vw);display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+nav{display:flex;gap:2px;overflow-x:auto}nav a{color:#d5e8df;text-decoration:none;padding:10px 12px;border-radius:8px;white-space:nowrap}nav a[aria-current]{background:#fff;color:#14322a;font-weight:700}
+#state{margin-left:auto;font-size:14px;color:#d5e8df}
+#logout{background:transparent;color:#fff;border-color:#ffffff70;min-height:36px;padding:4px 12px}
+main{flex:1;display:flex;flex-direction:column}section{flex:1}.page{padding:24px max(16px,3vw) 48px;max-width:1280px;width:100%;margin:0 auto}
+
+/* 학생 태블릿(키오스크) */
+#v-kiosk{background:var(--board);color:#fff;padding:24px max(16px,4vw);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:24px 5vw;align-items:center;align-content:center;justify-content:center}
+#clock{font-size:clamp(56px,10vw,120px);font-weight:700;line-height:1;margin:8px 0 10px}
+#v-kiosk .mute{color:#c9dfd5}
+.card{background:#fff;color:#14322a;border-radius:24px;padding:20px;min-height:540px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.seg{display:flex;background:#e9f1ed;border-radius:12px;padding:4px}.seg button{border:0;background:none;padding:6px 34px;font-size:18px;font-weight:700}.seg button[aria-pressed=true]{background:#1d5a47;color:#fff}
+#dig{display:flex;gap:12px;margin:4px 0 14px}#dig b{width:52px;height:56px;border-bottom:4px solid #b9cbc2;font-size:38px;line-height:54px}#dig b.f{border-color:#1d5a47}
+#msg{min-height:48px;display:grid;place-items:center;margin-top:10px;font-weight:700;font-size:17px}#msg.bad{color:#b3203a}
+#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;width:100%;max-width:320px}#keys button{height:60px;border:0;border-radius:12px;background:#e9f1ed;font-size:25px;font-weight:700;padding:0;touch-action:manipulation}#keys .w{font-size:18px}#keys #ok{background:#1d5a47;color:#fff}#keys button:active{transform:scale(.96)}
+#stamp{width:230px;animation:st .28s cubic-bezier(.2,1.4,.5,1)}@keyframes st{from{transform:scale(1.8);opacity:0}}
+#stamp text{font-family:"Black Han Sans","IBM Plex Sans KR",sans-serif}
+#done h2{font-size:30px;margin-top:12px}#done button{margin-top:18px;background:#fff;border-color:#b9cbc2;padding-inline:28px}
+.latebadge{display:inline-block;margin-top:6px;background:#ffe2a0;color:#6b4200;border-radius:6px;font-weight:700;padding:2px 14px;font-size:16px}
+#tlink{position:fixed;right:12px;bottom:8px;color:#c9dfd5;opacity:.5;font-size:13px;text-decoration:none;padding:8px 12px;border-radius:8px}
+#tlink:hover,#tlink:focus-visible{opacity:1}
+@media(max-width:720px){#v-kiosk{grid-template-columns:minmax(0,1fr);padding-top:14px}#clock{font-size:44px;margin:0}#v-kiosk .card{min-height:500px;padding:14px}#v-kiosk>.info{display:contents}#kt{order:-1}nav a{padding-inline:8px!important}}
+
+/* 선생님 로그인 관문 */
+#v-gate .page{display:flex;justify-content:center;padding-top:12vh}
+.gatecard{width:min(400px,100%);padding:28px 22px;border:1px solid var(--line);border-radius:20px;background:var(--soft);text-align:center}
+.gatecard h1{font-size:26px}
+#gate-form{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+#gate-err{color:var(--red);min-height:24px;margin-top:10px;font-size:15px}
+
+/* 오늘 출석 */
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:18px}.nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.nav input{width:160px}.nav button{flex:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+.cls{margin-bottom:30px}.cls>div:not(.r){display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;margin-bottom:6px}
+.r{display:grid;grid-template-columns:84px 74px 112px minmax(0,1fr) auto;gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:5px 8px;min-height:55px}.r.hot{background:light-dark(#fff3d1,#3b3014)}.r .a{display:flex;gap:6px;justify-content:flex-end}
+.c{display:inline-block;padding:1px 10px;border-radius:4px;font-size:14px;font-weight:700;white-space:nowrap;text-align:center}
+.c출석{background:light-dark(#dcefe5,#1f5a41);color:light-dark(#14603f,#d2f5e3)}.c지각{background:light-dark(#ffe2a0,#6b4a00);color:light-dark(#6b4200,#ffeab8)}.c결석{background:light-dark(#fadadf,#7a1c30);color:light-dark(#a31c35,#ffdbe1)}.c미도착{box-shadow:inset 0 0 0 1.5px var(--ink)}.c전{color:var(--mute);padding-left:0}
+aside{background:var(--soft);border-radius:14px;padding:16px}.b{background:var(--bg);border-radius:4px 14px 14px 14px;padding:9px 12px;margin-top:10px;font-size:15px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){.r{grid-template-columns:72px 66px minmax(0,1fr) auto;padding-inline:4px}.r .n{grid-column:1/4;grid-row:2}.r .n:empty{display:none}.r .a{grid-column:4;grid-row:1/3;flex-direction:column}}
+
+/* 월별 출석부 */
+table{border-collapse:collapse;width:100%}th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}th{font-weight:500;color:var(--mute);font-size:14px}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg);font-weight:700}.scroll{overflow-x:auto}td button{min-height:36px;min-width:44px;padding:2px;border:0;background:none}
+
+/* 학생과 반 · 대화상자 · 토스트 */
+#slist .r{grid-template-columns:100px 80px minmax(0,1fr) auto}
+dialog{border:0;border-radius:16px;padding:22px;width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink);max-height:90vh;overflow:auto}dialog::backdrop{background:#0009}dialog label{display:block;margin-top:12px;font-size:14px;font-weight:500}dialog form>div:last-child{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}.days{display:flex;gap:4px;margin-top:4px}.days label{margin:0;flex:1;text-align:center;font-size:16px}.days input{position:absolute;opacity:0;width:1px}.days span{display:block;padding:9px 0;border:1px solid var(--line);border-radius:8px;cursor:pointer}.days input:checked+span{background:var(--btn);color:var(--btnink)}.days input:focus-visible+span{outline:3px solid #f0b429}
+#err{color:var(--red);min-height:24px;margin-top:8px;font-size:15px}#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14322a;color:#fff;border:1px solid #ffffff50;border-radius:10px;padding:8px 16px;display:flex;gap:14px;align-items:center;z-index:9;max-width:calc(100vw - 32px)}#toast button{background:none;color:#fff;border-color:#ffffff70}
+</style>
+</head>
+<body>
+<header id="top" hidden>
+  <nav id="tnav" aria-label="화면" hidden>
+    <a href="#today">오늘 출석</a>
+    <a href="#month">월별 기록</a>
+    <a href="#students">학생 관리</a>
+    <a href="#kiosk">학생 태블릿</a>
+  </nav>
+  <span id="state" role="status"></span>
+  <button type="button" id="logout" hidden>로그아웃</button>
+</header>
+<main>
+  <section id="v-kiosk" hidden aria-label="학생 태블릿">
+    <div class="info">
+      <div id="kt">
+        <p id="kdate"></p>
+        <p id="clock" class="num"></p>
+        <p id="kcls" class="mute"></p>
+      </div>
+    </div>
+    <div class="card">
+      <div id="pad" style="width:100%;display:flex;flex-direction:column;align-items:center">
+        <div class="seg" role="group" aria-label="등원 하원 선택">
+          <button type="button" id="m-in" aria-pressed="true">등원</button>
+          <button type="button" id="m-out" aria-pressed="false">하원</button>
+        </div>
+        <p id="msg" role="status">출석 번호를 눌러 주세요</p>
+        <div id="dig" class="num" aria-hidden="true"></div>
+        <div id="keys"></div>
+      </div>
+      <div id="done" hidden>
+        <svg id="stamp" viewBox="0 0 200 200" aria-hidden="true"><g transform="rotate(-11 100 100)" fill="none" stroke="#d3304a"><circle cx="100" cy="100" r="91" stroke-width="7"/><circle cx="100" cy="100" r="78" stroke-width="2.5"/><g fill="#d3304a" stroke="none" text-anchor="middle"><text id="s1" x="100" y="106" font-size="60"></text><text id="s2" x="100" y="140" font-size="27"></text></g></g></svg>
+        <h2 id="dn"></h2>
+        <p id="dc"></p>
+        <span id="late" class="latebadge" hidden>지각</span>
+        <p id="dm" class="mute" style="color:#4b6259;margin-top:8px"></p>
+        <button type="button" id="undo">본인이 아니에요, 취소</button>
+      </div>
+    </div>
+    <a href="#today" id="tlink">선생님</a>
+  </section>
+
+  <section id="v-gate" hidden aria-label="선생님 확인">
+    <div class="page">
+      <div class="gatecard">
+        <h1>선생님 확인</h1>
+        <p class="mute">선생님 화면은 선생님 코드를 넣어야 열려요.</p>
+        <form id="gate-form" novalidate>
+          <input id="gate-code" type="password" autocomplete="current-password" placeholder="선생님 코드" aria-label="선생님 코드">
+          <button type="submit" class="go" id="gate-ok">들어가기</button>
+        </form>
+        <p id="gate-err" role="alert"></p>
+        <p class="mute" style="margin-top:10px"><a href="#kiosk">← 학생 태블릿으로 돌아가기</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-today" hidden aria-label="오늘 출석">
+    <div class="page">
+      <div class="top">
+        <h1>출석 현황</h1>
+        <div class="nav">
+          <button type="button" id="d-prev" aria-label="전날">이전</button>
+          <input type="date" id="d-in" aria-label="날짜">
+          <button type="button" id="d-next" aria-label="다음 날">다음</button>
+          <button type="button" id="d-now">오늘</button>
+        </div>
+      </div>
+      <div class="two">
+        <div id="tlist"></div>
+        <aside>
+          <h2>시간순 등하원</h2>
+          <p class="mute">2단계 알림톡 연동 전 미리보기 — 보호자에게 갈 알림톡 문구예요. 지금은 발송되지 않아요.</p>
+          <div id="feed"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-month" hidden aria-label="월별 기록">
+    <div class="page">
+      <div class="top">
+        <h1 id="mt"></h1>
+        <div class="nav">
+          <button type="button" id="mo-prev">이전 달</button>
+          <button type="button" id="mo-next">다음 달</button>
+          <select id="mo-cls" aria-label="반"></select>
+        </div>
+      </div>
+      <div class="scroll" id="mtab"></div>
+      <div class="top" style="margin-top:14px">
+        <p class="mute">칸을 누르면 기록을 고칠 수 있어요.</p>
+        <button type="button" id="csv" hidden>엑셀용 파일로 저장</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-students" hidden aria-label="학생과 반">
+    <div class="page">
+      <div class="top">
+        <h1>학생과 반</h1>
+        <div class="nav">
+          <button type="button" id="sets">설정</button>
+          <button type="button" id="addc">반 추가</button>
+          <button type="button" id="adds" class="go">학생 추가</button>
+        </div>
+      </div>
+      <p class="mute" id="snote" style="margin-bottom:18px"></p>
+      <div id="slist"></div>
+    </div>
+  </section>
+</main>
+<dialog id="dlg"><form id="form" novalidate></form></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button" hidden>되돌리기</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" integrity="sha384-tuevtT+97g9yLeuT/m52ejUJbc0hzsN6MPLiQEccySreiGjrcgk2tMBJR7/l6HGM" crossorigin="anonymous"></script>
+<script>
+(() => {
+'use strict';
+
+/* ---------- 공통 도구 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const p2 = n => String(n).padStart(2, '0');
+const W = '일월화수목금토';
+const E0 = Object.freeze({ in: '', out: '', status: '', note: '' });
+const mins = t => { const a = String(t || '').split(':'); return (+a[0] || 0) * 60 + (+a[1] || 0); };
+
+/* ---------- 날짜·시각 (모두 Asia/Seoul 기준) ---------- */
+const TZ = 'Asia/Seoul';
+const kstFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+function kstNowLocal() {
+  const p = {};
+  for (const x of kstFmt.formatToParts(new Date())) p[x.type] = x.value;
+  return { date: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour}:${p.minute}` };
+}
+function dowOf(ds) { const a = ds.split('-').map(Number); return new Date(Date.UTC(a[0], a[1] - 1, a[2])).getUTCDay(); }
+function addDays(ds, n) { const a = ds.split('-').map(Number); const t = new Date(Date.UTC(a[0], a[1] - 1, a[2] + n)); return `${t.getUTCFullYear()}-${p2(t.getUTCMonth() + 1)}-${p2(t.getUTCDate())}`; }
+function niceDate(ds) { const a = ds.split('-').map(Number); return `${a[1]}월 ${a[2]}일 ${W[dowOf(ds)]}요일`; }
+function shortDate(ds) { if (!ds) return ''; const a = ds.split('-').map(Number); return `${a[1]}월 ${a[2]}일`; }
+function daysInMonth(ymStr) { const a = ymStr.split('-').map(Number); return new Date(Date.UTC(a[0], a[1], 0)).getUTCDate(); }
+
+/* 서버(KST) 시각 기준점: 서버가 준 날짜·시각을 기준으로 1분씩 흘려 보낸다 */
+let srvBase = null;
+function setServerTime(dateStr, hmStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return;
+  srvBase = { date: dateStr, min: mins(hmStr || '00:00'), at: Date.now() };
+}
+function srvNow() {
+  if (!srvBase) { const n = kstNowLocal(); return { date: n.date, hm: n.hm, min: mins(n.hm) }; }
+  const total = srvBase.min + Math.floor((Date.now() - srvBase.at) / 60000);
+  const shift = Math.floor(total / 1440);
+  const mm = ((total % 1440) + 1440) % 1440;
+  return { date: addDays(srvBase.date, shift), hm: `${p2(Math.floor(mm / 60))}:${p2(mm % 60)}`, min: mm };
+}
+
+/* ---------- Supabase ---------- */
+const SUPABASE_URL = 'https://dgeciyqwnmufrsjslcjp.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_FXWvAq0_rzGjcSeGa2TenA_APJsgtXk';
+let sb = null;
+try {
+  if (window.supabase && window.supabase.createClient) {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+} catch (e) { sb = null; }
+
+async function rpc(name, args) {
+  if (!sb) throw new Error('온라인 데이터베이스에 연결되지 않았습니다');
+  const { data, error, status } = await sb.rpc(name, args || {});
+  if (error) {
+    const msg = (error && error.message) ? String(error.message) : '';
+    if (!msg && status === 401) throw new Error('권한이 없습니다.');
+    if (!msg && status === 429) throw new Error('요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+    throw new Error(msg || '요청을 처리하지 못했습니다.');
+  }
+  return data;
+}
+
+/* ---------- 화면 상태 ---------- */
+const SESSION_KEY = 'att-teacher-session:v1';
+const IDLE_MS = 30 * 60 * 1000;
+let session = null;
+let snap = null;          // { ym, today, time, grace_minutes, classes, students, logs }
+let days = {};            // date -> studentId -> {in,out,status,note}
+let loadedYm = '';
+let loadSeq = 0;
+let view = 'kiosk';       // 'kiosk' | 'today' | 'month' | 'students'
+let day = kstNowLocal().date;
+let followToday = true;
+let ym = day.slice(0, 7);
+let mcls = '';
+let toastTimer = 0;
+let tickBusy = false;
+
+function loadSession() {
+  try {
+    const o = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    if (o && typeof o.code === 'string' && o.code && o.exp > Date.now()) return o;
+  } catch (e) {}
+  return null;
+}
+function saveSession(code) {
+  session = { code: code, exp: Date.now() + IDLE_MS };
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (e) {}
+}
+function touchSession() {
+  if (!session) return;
+  session.exp = Date.now() + IDLE_MS;
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (e) {}
+}
+function clearSession() {
+  session = null; snap = null; loadedYm = ''; days = {};
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+}
+
+/* ---------- 토스트 ---------- */
+function toast(message, undo) {
+  const t = $('toast');
+  t.firstChild.textContent = message;
+  const b = t.lastChild;
+  b.hidden = !undo;
+  b.onclick = () => { t.hidden = true; if (undo) undo(); };
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 7000 : 4000);
+}
+
+/* =====================================================================
+   학생 태블릿 (#kiosk)
+   ===================================================================== */
+const kiosk = { info: null, dir: 'in', code: '', busy: false, done: false, lockUntil: 0, timer: 0, last: null, shownDate: '' };
+
+$('keys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '지우기', '0', '확인'].map(k =>
+  `<button type="button" ${k === '확인' ? 'id="ok"' : ''} class="${k.length > 1 ? 'w' : ''}" data-k="${k}">${k}</button>`).join('');
+
+function kSay(m, bad) { $('msg').textContent = m; $('msg').className = bad ? 'bad' : ''; }
+function kAsk() { kSay(kiosk.dir === 'in' ? '출석 번호를 눌러 주세요' : '집에 가기 전에 번호를 눌러 주세요'); }
+function kDigs() { $('dig').innerHTML = [0, 1, 2, 3].map(i => `<b class="${kiosk.code[i] ? 'f' : ''}">${kiosk.code[i] || ''}</b>`).join(''); }
+function kKey(k) {
+  if (kiosk.done || kiosk.busy) return;
+  if (kiosk.lockUntil > Date.now()) return;
+  if (k === '확인') return kEnter();
+  if (k === '지우기') kiosk.code = kiosk.code.slice(0, -1);
+  else if (/^[0-9]$/.test(k) && kiosk.code.length < 4) kiosk.code += k;
+  else return;
+  kAsk(); kDigs();
+}
+function kSetDir(d) {
+  if (kiosk.busy || kiosk.done) return;
+  kiosk.dir = d; kiosk.code = '';
+  $('m-in').setAttribute('aria-pressed', d === 'in');
+  $('m-out').setAttribute('aria-pressed', d === 'out');
+  kAsk(); kDigs();
+}
+function kLockCountdown() {
+  if (!kiosk.lockUntil) return;
+  const left = Math.ceil((kiosk.lockUntil - Date.now()) / 1000);
+  if (left > 0) { kSay(`잠시 후 다시 눌러 주세요. (${left}초)`, true); return; }
+  kiosk.lockUntil = 0;
+  if (!kiosk.done) { kiosk.code = ''; kAsk(); kDigs(); }
+}
+async function kEnter() {
+  if (kiosk.busy) return;
+  if (kiosk.code.length < 4) { kSay('번호 4자리를 모두 눌러 주세요', true); return; }
+  const code = kiosk.code;
+  kiosk.busy = true; kiosk.code = ''; kDigs(); kSay('확인 중');
+  let r = null;
+  try {
+    r = await rpc('att_kiosk_punch', { p_code: code, p_dir: kiosk.dir });
+  } catch (e) {
+    kiosk.busy = false;
+    kSay('연결하지 못했어요. 잠시 후 다시 눌러 주세요.', true);
+    return;
+  }
+  kiosk.busy = false;
+  if (!r || !r.ok) {
+    if (r && r.code === 'LOCKED') {
+      kiosk.lockUntil = Date.now() + (r.retry_after || 30) * 1000;
+      kSay(r.msg || '잠시 후 다시 눌러 주세요.', true);
+    } else {
+      kSay((r && r.msg) || '확인하지 못했어요. 선생님께 말해 주세요.', true);
+    }
+    return;
+  }
+  kShowDone(r);
+}
+function kShowDone(r) {
+  kiosk.last = r; kiosk.done = true;
+  const w = r.dir === 'in' ? '등원' : '하원';
+  $('s1').textContent = w;
+  $('s2').textContent = r.time || '';
+  $('dn').textContent = r.student_name + (r.dir === 'in' ? ', 어서 와요' : ', 잘 가요');
+  let sub = '';
+  if (r.class_name) sub = r.class_name + (r.is_scheduled ? ` ${r.class_start} 수업` : ' (오늘은 정규 수업이 없는 날)');
+  $('dc').textContent = sub;
+  $('dc').hidden = !sub;
+  $('late').hidden = !r.is_late;
+  $('dm').textContent = `보호자 알림: ${r.student_name} 학생이 ${r.time}에 ${w}했습니다.`;
+  $('pad').hidden = true; $('done').hidden = false;
+  const v = $('stamp'); v.style.animation = 'none'; void v.getBoundingClientRect(); v.style.animation = '';
+  clearTimeout(kiosk.timer);
+  kiosk.timer = setTimeout(kBack, 4000);
+}
+function kBack() {
+  clearTimeout(kiosk.timer);
+  kiosk.done = false; kiosk.last = null; kiosk.code = '';
+  $('done').hidden = true; $('pad').hidden = false;
+  kiosk.dir = 'in';
+  $('m-in').setAttribute('aria-pressed', 'true');
+  $('m-out').setAttribute('aria-pressed', 'false');
+  kAsk(); kDigs();
+}
+async function kUndo() {
+  const p = kiosk.last;
+  kBack();
+  if (!p || !p.undo_token) return;
+  kiosk.busy = true;
+  try {
+    const r = await rpc('att_kiosk_undo', { p_undo_token: p.undo_token });
+    kiosk.busy = false;
+    if (r && r.ok) kSay('취소했어요. 본인 번호를 다시 눌러 주세요.');
+    else kSay((r && r.msg) || '취소하지 못했어요. 선생님께 말해 주세요.', true);
+  } catch (e) {
+    kiosk.busy = false;
+    kSay('취소하지 못했어요. 선생님께 말해 주세요.', true);
+  }
+}
+async function kioskRefresh() {
+  if (view !== 'kiosk') return;
+  try {
+    const r = await rpc('att_kiosk_info', {});
+    if (r && r.today) {
+      setServerTime(r.today, r.time);
+      kiosk.info = r;
+    }
+  } catch (e) { /* 이전 값 유지 */ }
+  renderKioskInfo();
+}
+function renderKioskInfo() {
+  const n = srvNow();
+  $('kdate').textContent = niceDate(n.date);
+  $('clock').textContent = n.hm;
+  if (n.date !== kiosk.shownDate) { kiosk.shownDate = n.date; kioskRefresh(); }
+  if (!kiosk.info) { $('kcls').textContent = ''; return; }
+  const cs = kiosk.info.classes || [];
+  $('kcls').textContent = cs.length ? '오늘 수업: ' + cs.map(c => c.name + ' ' + c.start).join(', ') : '오늘은 정규 수업이 없어요';
+}
+$('keys').addEventListener('click', e => { const b = e.target.closest('button'); if (b) kKey(b.dataset.k); });
+$('m-in').onclick = () => kSetDir('in');
+$('m-out').onclick = () => kSetDir('out');
+$('undo').onclick = kUndo;
+
+/* =====================================================================
+   선생님 화면 공통
+   ===================================================================== */
+async function tac(name, args) {
+  if (!session) { const e = new Error('선생님 코드를 다시 넣어 주세요.'); e.auth = true; throw e; }
+  const r = await rpc(name, Object.assign({ p_teacher_code: session.code }, args || {}));
+  if (r && r.ok === false && (r.error === 'UNAUTHORIZED' || r.error === 'LOCKED')) {
+    const e = new Error(r.msg || '선생님 코드가 맞지 않아요.');
+    e.auth = true; e.retryAfter = r.retry_after || 0; throw e;
+  }
+  return r;
+}
+function handleErr(e) {
+  if (e && e.auth) {
+    clearSession(); updateNav(); showView('gate'); renderGate(e.message || '선생님 코드를 다시 확인해 주세요.');
+    return;
+  }
+  toast('연결하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.');
+}
+
+async function loadSnapshot(targetYm) {
+  const seq = ++loadSeq;
+  const r = await tac('att_teacher_snapshot', { p_ym: targetYm });
+  if (seq !== loadSeq) return;
+  if (!r || !r.ok) throw new Error((r && r.msg) || '불러오지 못했어요.');
+  snap = {
+    ym: r.ym || targetYm,
+    today: r.today, time: r.time, grace_minutes: r.grace_minutes,
+    classes: r.classes || [], students: r.students || [], logs: r.logs || []
+  };
+  days = {};
+  for (const l of snap.logs) {
+    (days[l.date] = days[l.date] || {})[l.student_id] = { in: l.in || '', out: l.out || '', status: l.status || '', note: l.note || '' };
+  }
+  loadedYm = snap.ym;
+  setServerTime(snap.today, snap.time);
+  if (view === 'today' && followToday) day = snap.today;
+}
+async function ensureData(force) {
+  if (!session) return;
+  let need = loadedYm;
+  if (view === 'today') need = day.slice(0, 7);
+  else if (view === 'month') need = ym;
+  else if (view === 'students') need = snap ? loadedYm : srvNow().date.slice(0, 7);
+  if (!need) need = srvNow().date.slice(0, 7);
+  if (force || !snap || loadedYm !== need) await loadSnapshot(need);
+}
+async function reloadForView() {
+  try { await ensureData(false); draw(); }
+  catch (e) { handleErr(e); }
+}
+async function refresh() {
+  await ensureData(true);
+  draw();
+  return true;
+}
+async function autoRefresh() {
+  if (!session || view === 'kiosk' || document.hidden || $('dlg').open) return;
+  try {
+    await ensureData(true);
+    if (view === 'today' && followToday && snap && day !== snap.today) { day = snap.today; await ensureData(true); }
+    draw();
+  } catch (e) { handleErr(e); }
+}
+
+const grace = () => (snap && snap.grace_minutes != null) ? snap.grace_minutes : 1;
+const classes = () => (snap ? snap.classes : []).slice().sort((a, b) => (a.start < b.start ? -1 : (a.start > b.start ? 1 : 0)));
+const cOf = id => (snap ? snap.classes : []).find(c => c.id === id) || null;
+const students = c => (snap ? snap.students : []).filter(s => c === undefined || s.cls === c).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+const rec = (d, id) => (days[d] && days[d][id]) || null;
+const sched = (s, d) => { const c = cOf(s.cls); return !!c && c.days.includes(dowOf(d)) && d >= (s.since || ''); };
+/* 지각: 등원 시각이 '시작 시각 + (여유-1)분' 보다 늦으면 지각 (여유 1분이면 시작 시각을 넘기면 지각) */
+const lateCutoff = startT => mins(startT) + Math.max(grace() - 1, 0);
+const isLateAt = (inT, startT) => mins(inT) > lateCutoff(startT);
+function stat(s, d) {
+  const r = rec(d, s.id), on = sched(s, d), c = cOf(s.cls), n = srvNow();
+  if (r && r.status) return r.status;
+  if (r && r.in) return (on && c && isLateAt(r.in, c.start)) ? '지각' : '출석';
+  if (!on || !c) return '';
+  if (d > n.date || (d === n.date && n.hm < c.start)) return '수업 전';
+  return (d === n.date && n.hm <= c.end) ? '미도착' : '결석';
+}
+const chip = s => s ? `<span class="c c${s === '수업 전' ? '전' : esc(s)}">${esc(s)}</span>` : '';
+const ord = { '미도착': 0, '결석': 1, '지각': 2, '수업 전': 3, '출석': 4 };
+
+/* ---------- 오늘 출석 ---------- */
+function row(s, d) {
+  const st = stat(s, d), r = rec(d, s.id) || E0, c = cOf(s.cls), n = srvNow();
+  const hot = st === '미도착' && !!c && n.date === d && n.min >= mins(c.start) + 10;
+  const isToday = d === n.date;
+  return `<div class="r ${hot ? 'hot' : ''}"><strong>${esc(s.name)}</strong><span>${chip(st)}</span><span class="num">${r.in ? esc(r.in) + (r.out ? ' ~ ' + esc(r.out) : ' ~') : ''}</span><span class="n mute">${esc(r.note) || (hot ? '시작 10분이 지났어요' : '')}</span><span class="a">${isToday && !r.in && !r.status ? `<button type="button" data-in="${esc(s.id)}">등원</button>` : ''}${isToday && r.in && !r.out ? `<button type="button" data-out="${esc(s.id)}">하원</button>` : ''}<button type="button" data-ed="${esc(s.id)}" data-d="${esc(d)}" aria-label="${esc(s.name)} 기록 수정">수정</button></span></div>`;
+}
+function todayView() {
+  $('d-in').value = day;
+  if (!snap) { $('tlist').innerHTML = '<p>불러오는 중…</p>'; $('feed').innerHTML = ''; return; }
+  if (!classes().length && !students().length) {
+    $('tlist').innerHTML = '<h2>아직 반과 학생이 없어요</h2><p style="margin:6px 0 14px">‘학생 관리’에서 반을 만들고 학생을 추가해 주세요.</p><button type="button" class="go" data-goto="students">학생 관리로 가기</button>';
+    $('feed').innerHTML = '';
+    return;
+  }
+  let h = '';
+  for (const c of classes().filter(c => c.days.includes(dowOf(day)))) {
+    const list = students(c.id).filter(s => sched(s, day)).sort((a, b) => (ord[stat(a, day)] - ord[stat(b, day)]) || a.name.localeCompare(b.name, 'ko'));
+    const count = k => list.filter(s => stat(s, day) === k).length;
+    const extra = ['지각', '미도착', '결석'].filter(k => count(k) > 0).map(k => `, ${k} ${count(k)}명`).join('');
+    h += `<div class="cls"><div><h2>${esc(c.name)}</h2><span class="num">${esc(c.start)} ~ ${esc(c.end)}</span><span>${list.length}명 중 <strong>${count('출석') + count('지각')}명 등원</strong>${extra}</span></div>${list.map(s => row(s, day)).join('') || '<p class="mute">이 반에 학생이 없어요.</p>'}</div>`;
+  }
+  const ex = students().filter(s => !sched(s, day) && (() => { const r = rec(day, s.id); return !!(r && (r.in || r.status)); })());
+  if (ex.length) h += `<div class="cls"><div><h2>정규 수업 외 등원</h2></div>${ex.map(s => row(s, day)).join('')}</div>`;
+  $('tlist').innerHTML = h || `<h2>${esc(niceDate(day))}에는 수업이 없어요</h2><p>보강으로 온 학생도 태블릿에서 번호를 누르면 여기에 나타나요.</p>`;
+  const ev = [];
+  for (const s of students()) {
+    const r = rec(day, s.id);
+    if (r && r.in) ev.push([r.in, s.name, '등원']);
+    if (r && r.out) ev.push([r.out, s.name, '하원']);
+  }
+  ev.sort((a, b) => (a[0] < b[0] ? 1 : (a[0] > b[0] ? -1 : 0)));
+  $('feed').innerHTML = ev.map(e => `<p class="b num">${esc(e[1])} 학생이 ${esc(e[0])}에 ${e[2]}했습니다.</p>`).join('') || '<p style="margin-top:12px">아직 등원한 학생이 없어요.</p>';
+}
+
+/* ---------- 월별 출석부 ---------- */
+const K = ['출석', '지각', '결석'];
+function grid() {
+  const c = cOf(mcls), t = srvNow().date, n = daysInMonth(ym), D = [];
+  for (let i = 1; i <= n; i++) { const d = `${ym}-${p2(i)}`; if (d <= t && c.days.includes(dowOf(d))) D.push(d); }
+  return { c: c, D: D, R: students(mcls).map(s => ({ s: s, v: D.map(d => stat(s, d)) })) };
+}
+function monthView() {
+  $('mt').textContent = `${+ym.slice(0, 4)}년 ${+ym.slice(5)}월 출석부`;
+  const cs = classes();
+  if (!cs.some(c => c.id === mcls)) mcls = cs[0] ? cs[0].id : '';
+  $('mo-cls').innerHTML = cs.map(c => `<option value="${esc(c.id)}" ${c.id === mcls ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  $('csv').hidden = !mcls;
+  if (!snap) { $('mtab').innerHTML = '<p>불러오는 중…</p>'; return; }
+  if (!mcls) {
+    $('mtab').innerHTML = '<h2>아직 반이 없어요</h2><p style="margin:6px 0 14px">‘학생 관리’에서 반을 먼저 만들어 주세요.</p><button type="button" class="go" data-goto="students">학생 관리로 가기</button>';
+    return;
+  }
+  const g = grid();
+  if (!g.D.length) { $('mtab').innerHTML = '<p>이 달에는 지난 수업이 없어요.</p>'; return; }
+  $('mtab').innerHTML = `<table><thead><tr><th>이름</th>${g.D.map(d => `<th>${+d.slice(8)}일 ${W[dowOf(d)]}</th>`).join('')}${K.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${g.R.map(r => `<tr><td>${esc(r.s.name)}</td>${r.v.map((v, i) => `<td><button type="button" data-ed="${esc(r.s.id)}" data-d="${esc(g.D[i])}" aria-label="${esc(r.s.name)} ${esc(niceDate(g.D[i]))} ${v || '기록 없음'}">${chip(v)}</button></td>`).join('')}${K.map(k => `<td class="num">${r.v.filter(v => v === k).length}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function csvCell(v) {
+  return '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+}
+function downloadCsv() {
+  if (!mcls || !snap) return;
+  const g = grid();
+  const L = [['이름', ...g.D, ...K], ...g.R.map(r => [r.s.name, ...r.v, ...K.map(k => r.v.filter(v => v === k).length)])];
+  const text = '\uFEFF' + L.map(r => r.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `출석부_${g.c.name.replace(/\s/g, '')}_${ym}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast('파일을 저장했어요. 엑셀에서 열 수 있어요.');
+}
+
+/* ---------- 학생과 반 ---------- */
+function studentsView() {
+  $('snote').textContent = `지각 여유 시간 ${grace()}분 · ‘설정’에서 바꿀 수 있어요. 학생 정보는 선생님 화면에서만 보여요.`;
+  if (!snap) { $('slist').innerHTML = '<p>불러오는 중…</p>'; return; }
+  const cs = classes();
+  if (!cs.length) {
+    $('slist').innerHTML = '<div class="cls"><h2>아직 반이 없어요</h2><p style="margin:6px 0 14px">‘반 추가’로 반을 먼저 만들어 주세요. 반을 만든 뒤 학생을 넣을 수 있어요.</p></div>';
+    return;
+  }
+  $('slist').innerHTML = cs.map(c => {
+    const l = students(c.id);
+    return `<div class="cls"><div><h2>${esc(c.name)}</h2><span class="num">${[1, 2, 3, 4, 5, 6, 0].filter(i => c.days.includes(i)).map(i => W[i]).join(', ')} ${esc(c.start)} ~ ${esc(c.end)}</span><span>${l.length}명</span><button type="button" data-cl="${esc(c.id)}">반 수정</button></div>${l.map(s => `<div class="r"><strong>${esc(s.name)}</strong><span class="num">${esc(s.code)}</span><span class="mute">${esc(shortDate(s.since))} 등록</span><button type="button" data-st="${esc(s.id)}" aria-label="${esc(s.name)} 정보 수정">수정</button></div>`).join('') || '<p class="mute">아직 학생이 없어요.</p>'}</div>`;
+  }).join('');
+}
+
+/* ---------- 대화상자 ---------- */
+const f = $('form'), dlg = $('dlg');
+function open(title, body, delLabel, onSave, onDel) {
+  f.innerHTML = `<h2>${title}</h2>${body}<p id="err" role="alert"></p><div><button type="submit" class="go" id="f-ok">저장</button><button type="button" id="f-no">닫기</button>${delLabel ? `<button type="button" id="f-del" style="margin-left:auto;color:var(--red)">${delLabel}</button>` : ''}</div>`;
+  $('f-no').onclick = () => dlg.close();
+  if (delLabel) $('f-del').onclick = () => { dlg.close(); Promise.resolve(onDel()).catch(handleErr); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    $('err').textContent = '';
+    $('f-ok').disabled = true;
+    let res = false;
+    try { res = await onSave(); } catch (err) { handleErr(err); res = false; }
+    if (typeof res === 'string') { $('err').textContent = res; $('f-ok').disabled = false; return; }
+    if (res) dlg.close(); else $('f-ok').disabled = false;
+  };
+  dlg.showModal();
+}
+const fld = (id, label, v, type, extra) => `<label>${label}<input id="${id}" type="${type || 'text'}" value="${esc(v)}" ${extra || ''}></label>`;
+const selOpts = (id, label, v, o) => `<label>${label}<select id="${id}">${o.map(x => `<option value="${esc(x[0])}" ${x[0] === v ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select></label>`;
+
+async function saveLog(d, sid, n, okMsg, prevForUndo) {
+  try {
+    const r = await tac('att_save_log', { p_student_id: sid, p_date: d, p_in: n.in || null, p_out: n.out || null, p_status: n.status || '', p_note: n.note || '' });
+    if (!r || !r.ok) { toast((r && r.msg) || '저장하지 못했어요.'); return false; }
+    await refresh();
+    toast(okMsg, prevForUndo ? () => { saveLog(d, sid, prevForUndo, '되돌렸어요.', null).catch(handleErr); } : null);
+    return true;
+  } catch (e) { handleErr(e); return false; }
+}
+async function teacherPunch(id, kind) {
+  const s = snap ? snap.students.find(x => x.id === id) : null;
+  if (!s) return;
+  const n = srvNow(), d = n.date;
+  if (day !== d) return;
+  const o = rec(d, id) || E0;
+  const patch = Object.assign({}, o, kind === 'in' ? { in: n.hm, status: '' } : { out: n.hm });
+  await saveLog(d, id, patch, `${s.name} ${kind === 'in' ? '등원' : '하원'} 처리했어요.`, o);
+}
+function editRec(id, d) {
+  const s = snap ? snap.students.find(x => x.id === id) : null;
+  if (!s) return;
+  const r = rec(d, id) || E0;
+  open(`${esc(s.name)}, ${esc(niceDate(d))}`,
+    fld('r-in', '등원 시각', r.in, 'time') +
+    fld('r-out', '하원 시각', r.out, 'time') +
+    selOpts('r-st', '상태', r.status, [['', '시각으로 자동 판정'], ['출석', '출석'], ['지각', '지각'], ['결석', '결석']]) +
+    fld('r-note', '메모 (결석 사유 등)', r.note, 'text', 'maxlength="200"'),
+    '기록 지우기',
+    async () => {
+      const n = { in: $('r-in').value, out: $('r-out').value, status: $('r-st').value, note: $('r-note').value.trim() };
+      if (n.out && !n.in) return '하원 시각만 있어요. 등원 시각도 넣어 주세요.';
+      if (n.out && n.in && n.out < n.in) return '하원 시각이 등원 시각보다 빨라요.';
+      return saveLog(d, id, n, '기록을 저장했어요.', r);
+    },
+    () => saveLog(d, id, Object.assign({}, E0), '기록을 지웠어요.', r));
+}
+async function saveStudent(data, okMsg) {
+  try {
+    const r = await tac('att_save_student', { p_id: data.id || null, p_name: data.name, p_code: data.code, p_class_id: data.cls, p_since: data.since });
+    if (!r || !r.ok) return (r && r.msg) || '저장하지 못했어요.';
+    await refresh();
+    toast(okMsg || '저장했어요.');
+    return true;
+  } catch (e) { handleErr(e); return false; }
+}
+function editStu(id) {
+  if (!snap) return;
+  const s = id ? snap.students.find(x => x.id === id) : null;
+  if (!classes().length) return editCls();
+  const copts = classes().map(c => [c.id, c.name]);
+  const today = srvNow().date;
+  const body = s
+    ? fld('s-n', '이름', s.name, 'text', 'maxlength="40"') +
+      fld('s-c', '출석 번호 4자리', s.code, 'text', 'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"') +
+      selOpts('s-k', '반', s.cls, copts) +
+      fld('s-d', '등록일', s.since, 'date', `max="${esc(today)}"`)
+    : '<label>이름 (한 줄에 한 명)<textarea id="s-n" rows="5"></textarea></label>' +
+      selOpts('s-k', '반', mcls || (classes()[0] && classes()[0].id) || '', copts) +
+      '<p class="mute" style="margin-top:8px">출석 번호는 겹치지 않는 4자리 숫자로 자동으로 정해져요.</p>';
+  open(s ? '학생 정보' : '학생 추가', body, s ? '학생 삭제' : '',
+    async () => {
+      const cls = $('s-k').value;
+      if (s) {
+        const name = $('s-n').value.trim(), code = $('s-c').value.trim();
+        if (!name) return '이름을 넣어 주세요.';
+        if (!/^[0-9]{4}$/.test(code)) return '번호는 숫자 4자리여야 해요.';
+        const since = $('s-d').value || s.since;
+        return saveStudent({ id: s.id, name: name, code: code, cls: cls, since: since }, '저장했어요.');
+      }
+      const names = $('s-n').value.split('\n').map(x => x.trim()).filter(Boolean);
+      if (!names.length) return '이름을 한 명 이상 넣어 주세요.';
+      if (names.length > 80) return '한 번에 80명까지 추가할 수 있어요.';
+      try {
+        const r = await tac('att_add_students_bulk', { p_names: names, p_class_id: cls });
+        if (!r || !r.ok) return (r && r.msg) || '추가하지 못했어요.';
+        await refresh();
+        toast(`${names.length}명을 추가했어요. 출석 번호는 학생 관리 목록에서 볼 수 있어요.`);
+        return true;
+      } catch (e) { handleErr(e); return false; }
+    },
+    async () => {
+      try {
+        const r = await tac('att_delete_student', { p_id: s.id });
+        if (!r || !r.ok) { toast((r && r.msg) || '삭제하지 못했어요.'); return; }
+        await refresh();
+        toast(`${s.name} 학생을 삭제했어요.`, async () => {
+          try {
+            const rr = await tac('att_restore_student', { p_id: s.id });
+            if (rr && rr.ok) { await refresh(); toast('되돌렸어요.'); }
+            else toast((rr && rr.msg) || '되돌리지 못했어요.');
+          } catch (e) { handleErr(e); }
+        });
+      } catch (e) { handleErr(e); }
+    });
+}
+function editCls(id) {
+  if (!snap) return;
+  const c = id ? snap.classes.find(x => x.id === id) : { name: '', days: [], start: '17:00', end: '19:00' };
+  if (!c) return;
+  open(id ? '반 정보' : '반 추가',
+    fld('c-n', '반 이름', c.name, 'text', 'maxlength="40"') +
+    `<label>수업 요일</label><div class="days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" value="${i}" ${c.days.includes(i) ? 'checked' : ''}><span>${W[i]}</span></label>`).join('')}</div>` +
+    fld('c-s', `시작 시각 (여유 ${grace()}분)`, c.start, 'time') +
+    fld('c-e', '끝나는 시각', c.end, 'time'),
+    id ? '반 삭제' : '',
+    async () => {
+      const n = {
+        name: $('c-n').value.trim(),
+        days: [...f.querySelectorAll('.days input:checked')].map(x => +x.value),
+        start: $('c-s').value, end: $('c-e').value
+      };
+      if (!n.name) return '반 이름을 넣어 주세요.';
+      if (!n.days.length) return '수업 요일을 하나 이상 골라 주세요.';
+      if (!n.start || !n.end) return '시작·끝 시각을 넣어 주세요.';
+      if (n.end <= n.start) return '끝나는 시각이 시작 시각보다 늦어야 해요.';
+      try {
+        const r = await tac('att_save_class', { p_id: id || null, p_name: n.name, p_days: n.days, p_start: n.start, p_end: n.end });
+        if (!r || !r.ok) return (r && r.msg) || '저장하지 못했어요.';
+        await refresh();
+        toast('반을 저장했어요.');
+        return true;
+      } catch (e) { handleErr(e); return false; }
+    },
+    async () => {
+      try {
+        const r = await tac('att_delete_class', { p_id: id });
+        if (!r || !r.ok) { toast((r && r.msg) || '삭제하지 못했어요.'); return; }
+        await refresh();
+        toast('반을 삭제했어요.', async () => {
+          try {
+            const rr = await tac('att_save_class', { p_id: c.id, p_name: c.name, p_days: c.days, p_start: c.start, p_end: c.end });
+            if (rr && rr.ok) { await refresh(); toast('되돌렸어요.'); }
+            else toast((rr && rr.msg) || '되돌리지 못했어요.');
+          } catch (e2) { handleErr(e2); }
+        });
+      } catch (e) { handleErr(e); }
+    });
+}
+function editSettings() {
+  const g = grace();
+  open('설정',
+    `<label>지각 여유 시간 (분)</label>
+     <div class="days" id="g-quick">${[1, 5, 10].map(n => `<label><input type="radio" name="gq" value="${n}" ${g === n ? 'checked' : ''}><span>${n}분</span></label>`).join('')}</div>
+     <label>직접 입력 (0~60분)<input id="g-min" type="number" min="0" max="60" step="1" value="${esc(g)}"></label>
+     <p class="mute" style="margin-top:6px">수업 시작 시각부터 이 시간(분) 안에 찍으면 출석이에요. 1분이면 시작 시각을 넘기면 지각, 5분이면 17:00 수업은 17:04까지 출석이에요.</p>
+     <label>새 선생님 코드 (바꿀 때만 입력 · 8자 이상, 공백 없음)<input id="g-code" type="password" autocomplete="new-password" placeholder="비워 두면 그대로"></label>`,
+    '',
+    async () => {
+      const gm = Number($('g-min').value);
+      if (!Number.isInteger(gm) || gm < 0 || gm > 60) return '지각 여유는 0~60 사이 정수로 넣어 주세요.';
+      const nc = $('g-code').value.trim();
+      if (nc && nc.length < 8) return '새 선생님 코드는 8자 이상이어야 해요.';
+      if (nc && /\s/.test(nc)) return '새 선생님 코드에는 공백을 넣을 수 없어요.';
+      try {
+        const r = await tac('att_set_settings', { p_grace_minutes: gm, p_new_teacher_code: nc || null });
+        if (!r || !r.ok) return (r && r.msg) || '저장하지 못했어요.';
+        if (nc) saveSession(nc);
+        await refresh();
+        toast(nc ? '설정을 저장했어요. 선생님 코드가 바뀌었어요.' : '설정을 저장했어요.');
+        return true;
+      } catch (e) { handleErr(e); return false; }
+    });
+  const q = $('g-quick');
+  if (q) q.addEventListener('change', e => { if (e.target && e.target.name === 'gq') $('g-min').value = e.target.value; });
+}
+
+/* ---------- 선생님 로그인 관문 ---------- */
+function renderGate(msg) {
+  $('gate-err').textContent = msg || '';
+  const inp = $('gate-code');
+  if (inp) { inp.value = ''; setTimeout(() => { try { inp.focus(); } catch (e) {} }, 30); }
+}
+$('gate-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('gate-code').value.trim();
+  if (!code) { $('gate-err').textContent = '선생님 코드를 넣어 주세요.'; return; }
+  $('gate-ok').disabled = true;
+  $('gate-err').textContent = '';
+  let r = null;
+  try {
+    r = await rpc('att_teacher_login', { p_teacher_code: code });
+  } catch (err) {
+    $('gate-ok').disabled = false;
+    $('gate-err').textContent = '연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
+    return;
+  }
+  $('gate-ok').disabled = false;
+  if (!r || !r.ok) { $('gate-err').textContent = (r && r.msg) || '선생님 코드가 맞지 않아요.'; return; }
+  saveSession(code);
+  snap = null; loadedYm = ''; days = {};
+  await enterTeacherView();
+});
+
+/* ---------- 라우팅 ---------- */
+function parseView() {
+  const h = location.hash.replace(/^#/, '').split('?')[0];
+  return ['today', 'month', 'students'].includes(h) ? h : 'kiosk';
+}
+function showView(name) {
+  for (const k of ['kiosk', 'gate', 'today', 'month', 'students']) $('v-' + k).hidden = (k !== name);
+}
+function updateNav() {
+  const authed = !!session && view !== 'kiosk';
+  $('tnav').hidden = !authed;
+  $('logout').hidden = !authed;
+  $('state').textContent = authed ? $('state').textContent : '';
+  for (const k of ['today', 'month', 'students']) {
+    const a = document.querySelector(`#tnav a[href="#${k}"]`);
+    if (a) a.toggleAttribute('aria-current', k === view && authed);
+  }
+}
+async function enterTeacherView() {
+  showView(view);
+  updateNav();
+  try {
+    setState('불러오는 중');
+    await ensureData(true);
+    draw();
+  } catch (e) {
+    handleErr(e);
+  }
+}
+function setState(t) { if ($('state').textContent !== t) $('state').textContent = t; }
+function draw() {
+  if (view === 'kiosk') { renderKioskInfo(); return; }
+  if (!session) return;
+  if (view === 'today') todayView();
+  else if (view === 'month') monthView();
+  else if (view === 'students') studentsView();
+  setState(snap ? '연결됨' : '불러오는 중');
+}
+function route() {
+  view = parseView();
+  if (view === 'kiosk') {
+    $('top').hidden = true;
+    showView('kiosk');
+    updateNav();
+    kBack();
+    renderKioskInfo();
+    kioskRefresh();
+    return;
+  }
+  $('top').hidden = false;
+  updateNav();
+  if (!session || session.exp <= Date.now()) {
+    clearSession();
+    showView('gate');
+    updateNav();
+    renderGate('');
+    return;
+  }
+  enterTeacherView();
+}
+addEventListener('hashchange', route);
+
+/* ---------- 화면별 조작 ---------- */
+$('logout').onclick = () => {
+  clearSession();
+  updateNav();
+  showView('gate');
+  renderGate('로그아웃했어요. 선생님 코드를 다시 넣어 주세요.');
+};
+$('d-prev').onclick = () => { followToday = false; day = addDays(day, -1); reloadForView(); };
+$('d-next').onclick = () => { followToday = false; day = addDays(day, 1); reloadForView(); };
+$('d-now').onclick = () => { followToday = true; day = srvNow().date; reloadForView(); };
+$('d-in').onchange = e => { if (e.target.value) { day = e.target.value; followToday = (day === srvNow().date); reloadForView(); } };
+function mo(n) {
+  const a = ym.split('-').map(Number);
+  const d = new Date(Date.UTC(a[0], a[1] - 1 + n, 1));
+  ym = `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}`;
+  reloadForView();
+}
+$('mo-prev').onclick = () => mo(-1);
+$('mo-next').onclick = () => mo(1);
+$('mo-cls').onchange = e => { mcls = e.target.value; draw(); };
+$('csv').onclick = downloadCsv;
+$('adds').onclick = () => editStu();
+$('addc').onclick = () => editCls();
+$('sets').onclick = () => editSettings();
+
+document.querySelector('main').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (view === 'kiosk') return;
+  if (d.goto === 'students') { location.hash = '#students'; return; }
+  if (d.in) { teacherPunch(d.in, 'in'); return; }
+  if (d.out) { teacherPunch(d.out, 'out'); return; }
+  if (d.ed) { editRec(d.ed, d.d || day); return; }
+  if (d.st) { editStu(d.st); return; }
+  if (d.cl) { editCls(d.cl); return; }
+});
+
+/* ---------- 키보드 · 세션 유지 ---------- */
+addEventListener('keydown', e => {
+  if (view !== 'kiosk') { if (session) touchSession(); return; }
+  if (dlg.open) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (/^[0-9]$/.test(e.key)) { kKey(e.key); return; }
+  if (e.key === 'Backspace') { e.preventDefault(); kKey('지우기'); return; }
+  if (e.key === 'Enter' && tag !== 'BUTTON' && tag !== 'A') { kKey('확인'); }
+});
+document.addEventListener('pointerdown', () => { if (session && view !== 'kiosk') touchSession(); }, true);
+
+/* ---------- 주기 작업 ---------- */
+setInterval(() => {
+  const n = srvNow();
+  if (view === 'kiosk') {
+    $('kdate').textContent = niceDate(n.date);
+    $('clock').textContent = n.hm;
+    kLockCountdown();
+    return;
+  }
+  if (session && Date.now() > session.exp) {
+    clearSession(); updateNav(); showView('gate');
+    renderGate('30분 동안 움직임이 없어서 로그아웃했어요. 선생님 코드를 다시 넣어 주세요.');
+  }
+}, 1000);
+
+setInterval(() => {
+  if (view === 'kiosk') { if (!document.hidden) kioskRefresh(); return; }
+  autoRefresh();
+}, 30000);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (view === 'kiosk') kioskRefresh();
+  else if (session) reloadForView();
+});
+
+/* ---------- 시작 ---------- */
+session = loadSession();
+route();
+})();
+</script>
+</body>
+</html>
