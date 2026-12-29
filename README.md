@@ -2,8 +2,8 @@
 
 학생은 학원 입구 태블릿에서 **4자리 출석 번호**를 눌러 등원·하원을 찍고, 선생님은 휴대폰·PC에서 **오늘 출석 · 월별 출석부 · 학생과 반**을 관리하는 웹사이트입니다. 앱스토어 앱이 아니라 웹사이트라서 태블릿 브라우저에서 주소만 열면 됩니다.
 
-- 사이트: **https://bassplanete.github.io/attendance-check-/**
-- 저장소: https://github.com/bassplanete/attendance-check-
+- 사이트: **https://bassplanete.github.io/attendance-check/**
+- 저장소: https://github.com/bassplanete/attendance-check
 - 인계서(`출석체크_피클_인계서.pdf`)의 **1단계 출석** 범위를 구현한 정식 버전입니다. (시제품의 ‘연습용 번호’ 목록·예시 데이터는 없습니다.)
 
 ## 화면
@@ -72,7 +72,7 @@
 
 ## 배포
 
-`index.html` 한 파일짜리 정적 사이트입니다. `main` 브랜치에 푸시하면 GitHub Pages(Settings → Pages → Deploy from a branch: `main` / `/ (root)`)가 `https://bassplanete.github.io/attendance-check-/`로 내보냅니다.
+`index.html` 한 파일짜리 정적 사이트입니다. `main` 브랜치에 푸시하면 GitHub Pages(Settings → Pages → Deploy from a branch: `main` / `/ (root)`)가 `https://bassplanete.github.io/attendance-check/`로 내보냅니다.
 
 로컬에서 미리 보려면 이 폴더에서 `python3 -m http.server 8000` 후 `http://localhost:8000/`을 엽니다. (CSP가 Supabase·jsDelivr·Google Fonts만 허용합니다.)
 
